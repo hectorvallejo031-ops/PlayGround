@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Operation Iron Dawn</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10150f;font-family:Arial,sans-serif;color:#efe9dc;touch-action:none}canvas{display:block;width:100%;height:100%}
+#menu{position:fixed;inset:0;z-index:20;display:flex;align-items:center;background:linear-gradient(90deg,rgba(7,10,7,.94),rgba(10,14,10,.62) 55%,transparent);padding:7vw}
+#menu.hidden{display:none}.panel{width:min(540px,82vw)}.kicker{letter-spacing:.34em;font-size:12px;color:#e3c36b;text-transform:uppercase}.title{font-family:Georgia,serif;font-size:clamp(48px,8vw,92px);line-height:.82;margin:18px 0 14px;text-shadow:0 4px 18px #000}.title em{display:block;color:#c9a84d;font-style:normal}.sub{max-width:430px;color:#bdbba9;line-height:1.6;margin-bottom:28px}.start{border:1px solid #dac176;background:#b79a48;color:#17170f;padding:16px 30px;font-weight:800;letter-spacing:.12em;cursor:pointer}.start:hover{background:#dfc979}
+#hud{position:fixed;inset:0;z-index:8;pointer-events:none;display:none}.bars{position:absolute;left:24px;bottom:24px;width:210px}.barrow{display:flex;align-items:center;gap:10px;margin-top:7px;font-size:11px;font-weight:bold}.bar{width:150px;height:8px;background:#1b1d18;border:1px solid #777}.fill{height:100%;background:#d4c17b}.ammo{position:absolute;right:28px;bottom:26px;text-align:right}.ammo b{font-size:34px}.ammo span{font-size:11px;color:#a7a99a}
+#objective{position:absolute;left:24px;top:22px;width:min(330px,calc(100vw - 48px));border-left:3px solid #d2b85d;background:linear-gradient(90deg,rgba(12,15,11,.86),rgba(12,15,11,.15));padding:10px 14px}.eyebrow{font-size:10px;letter-spacing:.22em;color:#d4c17b}.objective-title{font-size:17px;font-weight:bold;margin-top:4px}.objective-progress{font-size:11px;color:#bdbba9;margin-top:3px}
+#crosshair{position:absolute;left:50%;top:50%;width:16px;height:16px;transform:translate(-50%,-50%)}#crosshair:before,#crosshair:after{content:"";position:absolute;background:#f0ead8;box-shadow:0 0 3px #000}#crosshair:before{left:7px;top:2px;width:2px;height:12px}#crosshair:after{left:2px;top:7px;width:12px;height:2px}
+#damage{position:absolute;inset:0;box-shadow:inset 0 0 100px rgba(170,25,10,.85);opacity:0;transition:opacity .15s}#notice{position:absolute;left:50%;top:18%;transform:translateX(-50%);background:rgba(10,12,9,.85);border:1px solid #d0b65c;padding:10px 18px;font-size:13px;opacity:0;transition:opacity .25s}#notice.show{opacity:1}
+#pause{display:none}.touch{display:none}.mobile #hud{display:none}
+@media(max-width:900px),(pointer:coarse){.touch{display:block}#pause{display:block}.mobile #menu{align-items:flex-end;padding:8vw}.title{font-size:50px}.sub{font-size:13px}.bars{left:14px;bottom:14px}.ammo{right:14px;bottom:18px}.bars{transform:scale(.78);transform-origin:bottom left}}
+#stick{position:absolute;left:18px;bottom:105px;width:120px;height:120px;border:1px solid rgba(255,255,255,.18);border-radius:50%;background:rgba(30,35,28,.28)}#stickDot{position:absolute;left:38px;top:38px;width:44px;height:44px;border-radius:50%;background:rgba(220,205,155,.38)}#lookPad{position:absolute;right:0;top:90px;width:48%;height:55%}#fire{position:absolute;right:24px;bottom:86px;width:74px;height:74px;border-radius:50%;border:2px solid rgba(225,210,160,.7);background:rgba(116,92,45,.45);color:#fff;text-align:center;padding-top:27px;font-weight:bold}#reload{position:absolute;right:112px;bottom:34px;border:1px solid rgba(255,255,255,.35);border-radius:20px;background:rgba(20,25,18,.7);padding:9px 12px;color:#fff}
+</style>
+</head>
+<body>
+<div id="menu"><div class="panel"><div class="kicker">Campaña 1944 · Frente Occidental</div><h1 class="title">IRON <em>DAWN</em></h1><p class="sub">La defensa alemana se desploma. Penetra la línea fortificada, neutraliza los puestos enemigos y destruye el último foco de resistencia.</p><button class="start" id="start">INICIAR OPERACIÓN</button></div></div>
+<div id="hud"><div id="objective"><div class="eyebrow">OBJETIVO PRINCIPAL</div><div class="objective-title" id="objTitle">Neutralizar la avanzada</div><div class="objective-progress" id="objProgress">Enemigos restantes: 0</div></div><div id="crosshair"></div><div id="damage"></div><div id="notice"></div>
+<div class="bars"><div class="barrow">VIDA <div class="bar"><div class="fill" id="healthFill" style="width:100%"></div></div></div><div class="barrow">ESTAMINA <div class="bar"><div class="fill" id="staminaFill" style="width:100%;background:#8da68b"></div></div></div></div>
+<div class="ammo"><b id="ammo">30</b><br><span id="ammoMax">/ 180 MUNICIÓN</span></div></div>
+<div class="touch" id="touch"><div id="stick"><div id="stickDot"></div></div><div id="lookPad"></div><div id="fire">FUEGO</div><div id="reload">RECARGAR</div></div>
+<script>
+const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');document.body.appendChild(canvas);
+const DPR=Math.min(devicePixelRatio||1,1.5);let W,H,game=false,last=0;
+function resize(){W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0)}addEventListener('resize',resize);resize();
+const map=[
+'111111111111111111111111',
+'100000000000000000000001',
+'100000111000001110000001',
+'100000100000001000000001',
+'100000100000001000000001',
+'100000000000000000000001',
+'101111000111100000111101',
+'100001000100100000100001',
+'100001000100100000100001',
+'100000000000000000000001',
+'100000111000111110000001',
+'100000100000000000000001',
+'100000100000001000000001',
+'100000000000001000000001',
+'111111111111111111111111'];
+const MH=map.length,MW=map[0].length;
+let player={x:2.5,y:12.5,a:0,hp:100,stamina:100,ammo:30,reserve:180,fireCd:0,reload:0};
+let enemies=[],tanks=[],barracks=[],planes=[],keys={};
+function addEnemy(x,y,t='soldier'){enemies.push({x,y,hp:t==='heavy'?90:50,alive:true,angle:0,cd:Math.random()*2,t,t:Math.random()*6})}
+function reset(){enemies=[];tanks=[];barracks=[];planes=[];player={x:2.5,y:12.5,a:0,hp:100,stamina:100,ammo:30,reserve:180,fireCd:0,reload:0};
+[[6,10],[8,12],[10,8],[13,11],[16,9],[18,12],[20,7],[21,10],[16,3],[20,3]].forEach(p=>addEnemy(p[0]+.3,p[1]+.3,p[1]%3?'soldier':'heavy'));
+tanks.push({x:18.5,y:6.5,hp:140,alive:true,angle:0,cd:2},{x:21.5,y:3.5,hp:140,alive:true,angle:0,cd:2});barracks.push({x:8.5,y:3.5,hp:240,alive:true},{x:17.5,y:11.5,hp:240,alive:true});planes.push({x:12,y:1,hp:120,alive:true,phase:0},{x:20,y:1,hp:120,alive:true,phase:2});}
+reset();
+let mission=0;const missions=['ALCANCE LA ZONA DE CONTACTO','ELIMINA A LOS DEFENSORES','DESTRUYE LOS TANQUES','ARRASA LOS CUARTELES','DERRIBA AVIONES Y LIBERA EL CIELO'];
+function wallAt(x,y){return x<0||y<0||x>=MW||y>=MH||map[Math.floor(y)][Math.floor(x)]==='1'}
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyR')reloadWeapon()});addEventListener('keyup',e=>keys[e.code]=false);
+canvas.addEventListener('mousedown',e=>{if(game&&e.button===0)shoot()});canvas.addEventListener('mousemove',e=>{if(game&&document.pointerLockElement===canvas)player.a+=e.movementX*.0022});
+function reloadWeapon(){if(player.reload<=0&&player.ammo<30&&player.reserve>0){player.reload=1.5;notice('RECARGANDO')}}
+function shoot(){if(player.fireCd>0||player.reload>0)return;if(player.ammo<=0){reloadWeapon();return}player.ammo--;player.fireCd=.11;for(let i=0;i<18;i++){const a=player.a+(Math.random()-.5)*.018;const hit=rayEnemy(a);if(hit){hit.hp-=34;hit.hit=12;if(hit.hp<=0){hit.alive=false}break}}}
+function rayEnemy(a){let nearest=null,best=999;[...enemies,...tanks,...barracks,...planes].forEach(o=>{if(!o.alive)return;let dx=o.x-player.x,dy=o.y-player.y,d=Math.hypot(dx,dy),angle=Math.atan2(dy,dx)-a;while(angle>Math.PI)angle-=Math.PI*2;while(angle<-Math.PI)angle+=Math.PI*2;if(d<3.5&&Math.abs(angle)<.025+d*.002&&d<best&&!wallAt(player.x+dx*.5,player.y+dy*.5)){best=d;nearest=o}});return nearest}
+function notice(t){const n=document.getElementById('notice');n.textContent=t;n.classList.add('show');clearTimeout(notice.timer);notice.timer=setTimeout(()=>n.classList.remove('show'),1800)}
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function update(dt){if(!game)return;player.fireCd=Math.max(0,player.fireCd-dt);if(player.reload>0){player.reload-=dt;if(player.reload<=0){let n=Math.min(30-player.ammo,player.reserve);player.ammo+=n;player.reserve-=n}}
+let mx=(keys.KeyD?1:0)-(keys.KeyA?1:0),my=(keys.KeyW?1:0)-(keys.KeyS?1:0);let moving=mx||my,speed=(keys.ShiftLeft&&player.stamina>0&&moving?4:2.6);if(speed===4)player.stamina-=28*dt;else player.stamina=Math.min(100,player.stamina+18*dt);let ca=Math.cos(player.a),sa=Math.sin(player.a),dx=(ca*my+sa*mx)*speed*dt,dy=(sa*my-ca*mx)*speed*dt;if(!wallAt(player.x+dx,player.y))player.x+=dx;if(!wallAt(player.x,player.y+dy))player.y+=dy;
+planes.forEach(p=>{if(!p.alive)return;p.phase+=dt*.45;p.x=12+Math.cos(p.phase)*8;p.y=2+Math.sin(p.phase*.7)*1.5});
+enemies.forEach(e=>{if(!e.alive)return;let d=dist(e,player);e.angle=Math.atan2(player.y-e.y,player.x-e.x);if(d<7&&!wallAt(e.x+(player.x-e.x)*.1,e.y+(player.y-e.y)*.1)){if(d>1.1){e.x+=(player.x-e.x)/d*dt*.55;e.y+=(player.y-e.y)/d*dt*.55}e.cd-=dt;if(d<6&&e.cd<0){e.cd=1.2+Math.random()*1.3;hurt(3+Math.random()*5)}}});
+tanks.forEach(t=>{if(!t.alive)return;t.angle=Math.atan2(player.y-t.y,player.x-t.x);t.cd-=dt;if(dist(t,player)<9&&t.cd<0){t.cd=2.5;hurt(10)}});barracks.forEach(b=>{if(!b.alive)return;});
+if(player.hp<=0){game=false;document.exitPointerLock?.();document.getElementById('menu').classList.remove('hidden');document.querySelector('.kicker').textContent='OPERACIÓN FALLIDA';document.querySelector('.title').innerHTML='SOLDADO <em>CAÍDO</em>';document.querySelector('.sub').textContent='La ofensiva fue rechazada. Reagrupa y vuelve a atacar.';document.querySelector('.start').textContent='REINTENTAR';}
+let a=enemies.filter(e=>e.alive).length,t=tanks.filter(o=>o.alive).length,b=barracks.filter(o=>o.alive).length,p=planes.filter(o=>o.alive).length;if(mission===0&&player.y<10){mission=1;notice('OBJETIVO ACTUALIZADO')}if(mission===1&&a===0){mission=2;notice('SECTOR ASEGURADO')}if(mission===2&&t===0){mission=3;notice('RUTA A CUARTELES ABIERTA')}if(mission===3&&b===0){mission=4;notice('AIRE HOSTIL DETECTADO')}if(mission===4&&p===0){mission=5;victory()}
+}
+function hurt(n){player.hp=Math.max(0,player.hp-n);let d=document.getElementById('damage');d.style.opacity=.7;setTimeout(()=>d.style.opacity=0,130)}
+function victory(){game=false;document.exitPointerLock?.();document.getElementById('menu').classList.remove('hidden');document.querySelector('.kicker').textContent='VICTORIA · 1944';document.querySelector('.title').innerHTML='IRON <em>DAWN</em>';document.querySelector('.sub').textContent='El frente enemigo ha sido destruido. La guerra ha dado un giro decisivo.';document.querySelector('.start').textContent='JUGAR DE NUEVO'}
+function render(){ctx.clearRect(0,0,W,H);let horizon=H*.47;
+let grad=ctx.createLinearGradient(0,0,0,horizon);grad.addColorStop(0,'#8ba0a0');grad.addColorStop(1,'#c2b889');ctx.fillStyle=grad;ctx.fillRect(0,0,W,horizon);ctx.fillStyle='#5d6045';ctx.beginPath();ctx.moveTo(0,horizon);for(let x=0;x<=W;x+=40){ctx.lineTo(x,horizon-18-Math.sin(x*.013)*12-Math.random()*4)}ctx.lineTo(W,horizon);ctx.fill();ctx.fillStyle='#393c2c';ctx.fillRect(0,horizon,W,H-horizon);ctx.fillStyle='#4d5039';ctx.fillRect(0,horizon,W,H-horizon);
+for(let i=0;i<20;i++){ctx.fillStyle=`rgba(65,70,48,${.08+i*.01})`;ctx.fillRect(0,horizon+i*H*.025,W,H*.008)}
+const FOV=Math.PI/3,depth=new Float32Array(W);for(let x=0;x<W;x++){let ra=player.a-FOV/2+(x/W)*FOV;let sin=Math.sin(ra),cos=Math.cos(ra),rx=player.x,ry=player.y,dist=0,side=0;while(dist<22){rx+=cos*.025;ry+=sin*.025;dist+=.025;if(wallAt(rx,ry)){let gx=Math.floor(rx),gy=Math.floor(ry);side=(Math.abs(rx-gx-.5)<Math.abs(ry-gy-.5))?1:0;break}}let corrected=dist*Math.cos(ra-player.a);depth[x]=corrected;let wallH=Math.min(H*2,H/corrected*.9);let shade=Math.max(25,155-corrected*8-(side*20));ctx.fillStyle=`rgb(${shade*.75},${shade*.78},${shade*.65})`;ctx.fillRect(x,horizon-wallH/2,1,wallH);}
+// sprites
+let sprites=[];enemies.forEach(o=>{if(o.alive)sprites.push({o,t:'enemy'})});tanks.forEach(o=>{if(o.alive)sprites.push({o,t:'tank'})});barracks.forEach(o=>{if(o.alive)sprites.push({o,t:'barracks'})});planes.forEach(o=>{if(o.alive)sprites.push({o,t:'plane'})});sprites.sort((a,b)=>dist(b.o,player)-dist(a.o,player));
+sprites.forEach(s=>{let o=s.o,dx=o.x-player.x,dy=o.y-player.y,d=Math.hypot(dx,dy),a=Math.atan2(dy,dx)-player.a;while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;if(Math.abs(a)>FOV*.58||d<.15)return;let sx=W/2+Math.tan(a)*W/(2*Math.tan(FOV/2)),size=(H/d)*(.65);let cx=Math.floor(sx);if(cx<0||cx>=W||d>=depth[cx])return;ctx.save();ctx.translate(sx,horizon+size*.05);if(s.t==='enemy'){ctx.fillStyle='#1d2518';ctx.fillRect(-size*.12,-size*.65,size*.24,size*.65);ctx.fillStyle='#8f8066';ctx.beginPath();ctx.arc(0,-size*.72,size*.12,0,7);ctx.fill();ctx.fillStyle='#22251d';ctx.fillRect(-size*.16,-size*.58,size*.32,size*.12);ctx.strokeStyle='#2a2a25';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(size*.08,-size*.48);ctx.lineTo(size*.55,-size*.38);ctx.stroke()}else if(s.t==='tank'){ctx.fillStyle='#2f3828';roundRect(-size*.32,-size*.18,size*.64,size*.28,5);ctx.fill();ctx.fillStyle='#1b2118';ctx.fillRect(-size*.36,-size*.02,size*.72,size*.08);ctx.beginPath();ctx.arc(-size*.25,-size*.03,size*.09,0,7);ctx.arc(size*.25,-size*.03,size*.09,0,7);ctx.fill();ctx.fillStyle='#252d21';ctx.fillRect(size*.05,-size*.14,size*.45,size*.055)}else if(s.t==='barracks'){ctx.fillStyle='#5d604a';ctx.fillRect(-size*.32,-size*.45,size*.64,size*.45);ctx.fillStyle='#373a2e';ctx.beginPath();ctx.moveTo(-size*.38,-size*.43);ctx.lineTo(0,-size*.68);ctx.lineTo(size*.38,-size*.43);ctx.fill();ctx.fillStyle='#171912';ctx.fillRect(-size*.08,-size*.22,size*.16,size*.22)}else{ctx.fillStyle='#596059';ctx.beginPath();ctx.moveTo(-size*.45,-size*.02);ctx.lineTo(size*.45,-size*.02);ctx.lineTo(size*.18,-size*.12);ctx.lineTo(-size*.18,-size*.12);ctx.fill();ctx.fillRect(-size*.07,-size*.38,size*.14,size*.36);ctx.fillRect(-size*.42,-size*.25,size*.84,size*.06)}ctx.restore()});
+// weapon
+if(game){let bob=(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD)?Math.sin(performance.now*.012)*5:0,wp=H*.78+bob;ctx.fillStyle='#151713';ctx.beginPath();ctx.moveTo(W*.38,wp+50);ctx.lineTo(W*.62,wp+50);ctx.lineTo(W*.58,wp-5);ctx.lineTo(W*.42,wp-5);ctx.fill();ctx.fillStyle='#514c3e';ctx.fillRect(W*.47,wp-70,W*.07,90);ctx.fillStyle='#25261f';ctx.fillRect(W*.48,wp-100,W*.05,35);ctx.fillStyle='#3a3a32';ctx.fillRect(W*.445,wp-35,W*.11,70)}
+}
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
+function hud(){document.getElementById('healthFill').style.width=player.hp+'%';document.getElementById('staminaFill').style.width=player.stamina+'%';document.getElementById('ammo').textContent=player.ammo;document.getElementById('ammoMax').textContent='/ '+player.reserve+' MUNICIÓN';document.getElementById('objTitle').textContent=missions[Math.min(mission,5)];let left=mission===1?enemies.filter(e=>e.alive).length:mission===2?tanks.filter(o=>o.alive).length:mission===3?barracks.filter(o=>o.alive).length:mission===4?planes.filter(o=>o.alive).length:0;document.getElementById('objProgress').textContent=mission<5?(mission===0?'Avanza hacia las coordenadas marcadas':`Objetivos restantes: ${left}`):'¡Área liberada!')}
+function loop(ts){let dt=Math.min(.035,(ts-last)/1000||0);last=ts;update(dt);render();hud();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+document.getElementById('start').onclick=()=>{document.querySelector('.kicker').textContent='Campaña 1944 · Frente Occidental';document.querySelector('.title').innerHTML='IRON <em>DAWN</em>';document.querySelector('.sub').textContent='La defensa alemana se desploma. Penetra la línea fortificada, neutraliza los puestos enemigos y destruye el último foco de resistencia.';document.querySelector('.start').textContent='INICIAR OPERACIÓN';reset();mission=0;document.getElementById('menu').classList.add('hidden');document.getElementById('hud').style.display='block';game=true;if(!matchMedia('(pointer: coarse)').matches)canvas.requestPointerLock?.();notice('MISIÓN: ALCANCE LA ZONA DE CONTACTO')};
+if(matchMedia('(pointer: coarse)').matches)document.body.classList.add('mobile');
+// Touch controls
+let stickId=null,lookId=null,stickOrigin={x:0,y:0};const stick=document.getElementById('stick'),dot=document.getElementById('stickDot');stick.addEventListener('touchstart',e=>{let r=stick.getBoundingClientRect();stickOrigin={x:r.left+r.width/2,y:r.top+r.height/2};stickId=e.changedTouches[0].identifier});stick.addEventListener('touchmove',e=>{for(let t of e.changedTouches)if(t.identifier===stickId){let dx=t.clientX-stickOrigin.x,dy=t.clientY-stickOrigin.y,d=Math.hypot(dx,dy),m=Math.min(d,38);dx=dx/d*m||0;dy=dy/d*m||0;dot.style.transform=`translate(${dx}px,${dy}px)`;keys.KeyW=dy<-8;keys.KeyS=dy>8;keys.KeyA=dx<-8;keys.KeyD=dx>8}});stick.addEventListener('touchend',()=>{stickId=null;dot.style.transform='';keys.KeyW=keys.KeyS=keys.KeyA=keys.KeyD=false});
+const look=document.getElementById('lookPad');let lx=0;look.addEventListener('touchstart',e=>lx=e.changedTouches[0].clientX);look.addEventListener('touchmove',e=>{let x=e.changedTouches[0].clientX;if(game)player.a+=(x-lx)*.006;lx=x});document.getElementById('fire').addEventListener('touchstart',e=>{e.preventDefault();shoot()});document.getElementById('reload').addEventListener('touchstart',e=>{e.preventDefault();reloadWeapon()});
+</script>
+</body></html>
