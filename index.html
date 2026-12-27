@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Operation Iron Dawn</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8' fill='%23131710'/%3E%3Cpath d='M32 8l19 11v18c0 13-19 20-19 20S13 50 13 37V19z' fill='%23c9a84d'/%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10150f;font-family:Arial,sans-serif;color:#efe9dc;touch-action:none}canvas{display:block;width:100%;height:100%}
 #menu{position:fixed;inset:0;z-index:20;display:flex;align-items:center;background:linear-gradient(90deg,rgba(7,10,7,.94),rgba(10,14,10,.62) 55%,transparent);padding:7vw}
@@ -80,7 +81,21 @@ sprites.forEach(s=>{let o=s.o,dx=o.x-player.x,dy=o.y-player.y,d=Math.hypot(dx,dy
 if(game){let bob=(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD)?Math.sin(performance.now*.012)*5:0,wp=H*.78+bob;ctx.fillStyle='#151713';ctx.beginPath();ctx.moveTo(W*.38,wp+50);ctx.lineTo(W*.62,wp+50);ctx.lineTo(W*.58,wp-5);ctx.lineTo(W*.42,wp-5);ctx.fill();ctx.fillStyle='#514c3e';ctx.fillRect(W*.47,wp-70,W*.07,90);ctx.fillStyle='#25261f';ctx.fillRect(W*.48,wp-100,W*.05,35);ctx.fillStyle='#3a3a32';ctx.fillRect(W*.445,wp-35,W*.11,70)}
 }
 function roundRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
-function hud(){document.getElementById('healthFill').style.width=player.hp+'%';document.getElementById('staminaFill').style.width=player.stamina+'%';document.getElementById('ammo').textContent=player.ammo;document.getElementById('ammoMax').textContent='/ '+player.reserve+' MUNICIÓN';document.getElementById('objTitle').textContent=missions[Math.min(mission,5)];let left=mission===1?enemies.filter(e=>e.alive).length:mission===2?tanks.filter(o=>o.alive).length:mission===3?barracks.filter(o=>o.alive).length:mission===4?planes.filter(o=>o.alive).length:0;document.getElementById('objProgress').textContent=mission<5?(mission===0?'Avanza hacia las coordenadas marcadas':`Objetivos restantes: ${left}`):'¡Área liberada!')}
+function hud(){
+ document.getElementById('healthFill').style.width=player.hp+'%';
+ document.getElementById('staminaFill').style.width=player.stamina+'%';
+ document.getElementById('ammo').textContent=player.ammo;
+ document.getElementById('ammoMax').textContent='/ '+player.reserve+' MUNICIÓN';
+ document.getElementById('objTitle').textContent=missions[Math.min(mission,5)];
+ let left=0;
+ if(mission===1) left=enemies.filter(e=>e.alive).length;
+ if(mission===2) left=tanks.filter(o=>o.alive).length;
+ if(mission===3) left=barracks.filter(o=>o.alive).length;
+ if(mission===4) left=planes.filter(o=>o.alive).length;
+ let progress='¡Área liberada!';
+ if(mission<5) progress=(mission===0?'Avanza hacia las coordenadas marcadas':`Objetivos restantes: ${left}`);
+ document.getElementById('objProgress').textContent=progress;
+}
 function loop(ts){let dt=Math.min(.035,(ts-last)/1000||0);last=ts;update(dt);render();hud();requestAnimationFrame(loop)}requestAnimationFrame(loop);
 document.getElementById('start').onclick=()=>{document.querySelector('.kicker').textContent='Campaña 1944 · Frente Occidental';document.querySelector('.title').innerHTML='IRON <em>DAWN</em>';document.querySelector('.sub').textContent='La defensa alemana se desploma. Penetra la línea fortificada, neutraliza los puestos enemigos y destruye el último foco de resistencia.';document.querySelector('.start').textContent='INICIAR OPERACIÓN';reset();mission=0;document.getElementById('menu').classList.add('hidden');document.getElementById('hud').style.display='block';game=true;if(!matchMedia('(pointer: coarse)').matches)canvas.requestPointerLock?.();notice('MISIÓN: ALCANCE LA ZONA DE CONTACTO')};
 if(matchMedia('(pointer: coarse)').matches)document.body.classList.add('mobile');
